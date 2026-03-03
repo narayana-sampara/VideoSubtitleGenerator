@@ -1,0 +1,10 @@
+Django==4.2.13
+requests
+redis==4.6.0
+celery
+django-celery-results
+openai-whisper
+deep-translator
+ffmpeg-python
+gunicorn
+whitenoise

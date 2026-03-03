@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block title %}Video Status: {{ video.title }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1 class="my-4">Video Processing Status</h1>
+    
+    <div class="card">
+        <div class="card-header">
+            <h2>{{ video.title }}</h2>
+        </div>
+        <div class="card-body">
+            <p><strong>Status:</strong> <span class="badge bg-secondary">{{ video.get_status_display }}</span></p>
+            <p><strong>Uploaded:</strong> {{ video.uploaded_at }}</p>
+
+            {% if video.status == 'complete' %}
+                <hr>
+                <h4 class="mt-4">Processed Video (with Burned-in Subtitles)</h4>
+                <video width="100%" controls class="mb-3">
+                    <source src="{{ video.processed_video.url }}" type="video/mp4">
+                    Your browser does not support the video tag.
+                </video>
+                <a href="{{ video.processed_video.url }}" download class="btn btn-success btn-lg">
+                    Download Final Video
+                </a>
+
+                <h4 class="mt-5">Generated Subtitle Files:</h4>
+                <ul class="list-group">
+                    {% for sub in video.subtitles.all %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            {{ sub.language.upper }} Subtitles
+                            <a href="{{ sub.srt_file.url }}" download="{{ video.title }}_{{ sub.language }}.srt" class="btn btn-sm btn-outline-primary">
+                                Download .srt
+                            </a>
+                        </li>
+                    {% empty %}
+                        <li class="list-group-item">No separate subtitle files were generated for this video.</li>
+                    {% endfor %}
+                </ul>
+
+            {% elif video.status == 'failed' %}
+                <div class="alert alert-danger mt-4" role="alert">
+                    Processing failed. Please check the logs for more details.
+                </div>
+            {% else %}
+                <div class="alert alert-info mt-4" role="alert">
+                    <div class="d-flex align-items-center">
+                        <div class="spinner-border me-3" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <span>Your video is currently being processed. This page will automatically refresh.</span>
+                    </div>
+                </div>
+                <script>
+                    setTimeout(() => window.location.reload(), 10000); // Refresh every 10 seconds
+                </script>
+            {% endif %}
+        </div>
+        <div class="card-footer text-muted d-flex justify-content-between">
+            <div>
+                <a href="{% url 'video_processor:upload_video' %}" class="btn btn-secondary">Upload another video</a>
+                <a href="{% url 'video_processor:video_library' %}" class="btn btn-info">Back to Library</a>
+            </div>
+            <div>
+                <form action="{% url 'video_processor:delete_video' video.id %}" method="post" onsubmit="return confirm('Are you sure you want to delete this video and all its files?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Delete Video</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
