@@ -1,5 +1,5 @@
-# Dockerfile (web) - CPU-only
-FROM python:3.10-slim
+# Dockerfile (web/worker) - CPU-only
+FROM python:3.10-slim-bookworm
 
 # Keep python output unbuffered (so logs show immediately)
 ENV PYTHONUNBUFFERED=1

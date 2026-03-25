@@ -25,12 +25,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: celery -A subtitle_generator worker -l info --concurrency=1
+    command: celery -A subtitle_generator worker -l info --pool=solo --concurrency=1
     environment:
       - DJANGO_SETTINGS_MODULE=subtitle_generator.settings
+      - HF_HUB_DISABLE_SSL_CERTIFICATE_VALIDATION=1
+      - HF_HOME=/code/huggingface_cache
+      - GLIBC_TUNABLES=glibc.rtld.execstack=2
+      - WHISPER_MODEL_NAME=medium
     volumes:
       - ./subtitle_generator:/code
       - mediafiles:/code/mediafiles
+      - ./subtitle_generator/huggingface_cache:/code/huggingface_cache
     depends_on:
       - redis
     restart: unless-stopped

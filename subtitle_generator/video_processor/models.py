@@ -5,6 +5,7 @@ import uuid
 import os
 import shutil
 from django.utils.text import slugify
+from django.utils import timezone
 
 def get_processed_video_path(instance, filename):
     """
@@ -32,10 +33,28 @@ class Video(models.Model):
     languages = models.JSONField(default=list)  # To store selected languages
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    processing_started_at = models.DateTimeField(null=True, blank=True)
     processed_at = models.DateTimeField(null=True, blank=True)
+    error_message = models.TextField(blank=True, default="")
 
     def __str__(self):
         return self.title
+
+    def is_stale_processing(self, timeout_minutes=30):
+        if self.status != 'processing' or not self.processing_started_at:
+            return False
+
+        cutoff = timezone.now() - timezone.timedelta(minutes=timeout_minutes)
+        return self.processing_started_at < cutoff
+
+    def mark_stale_as_failed(self, timeout_minutes=30):
+        if not self.is_stale_processing(timeout_minutes=timeout_minutes):
+            return False
+
+        self.status = 'failed'
+        self.error_message = "Processing stalled or the worker exited before completion."
+        self.save(update_fields=['status', 'error_message'])
+        return True
 
 @receiver(post_delete, sender=Video)
 def delete_video_files(sender, instance, **kwargs):

@@ -1,142 +1,508 @@
 from celery import shared_task
-from celery.signals import worker_process_init
-from .models import Video, Subtitle
-import whisper
-from deep_translator import GoogleTranslator
+from .models import Video
 import ffmpeg
 import os
+import ssl
+import warnings
 from django.core.files.base import ContentFile
 from django.conf import settings
 import datetime
-import ssl
 import logging
 from django.utils.text import slugify
-
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
-
-# --- SSL Fix for Corporate Proxies ---
 ssl._create_default_https_context = ssl._create_unverified_context
 
-# Initialize model as None. It will be loaded by the Celery worker.
+warnings.filterwarnings(
+    "ignore",
+    message=r"Using `TRANSFORMERS_CACHE` is deprecated.*",
+    category=FutureWarning,
+)
+warnings.filterwarnings(
+    "ignore",
+    message=r".*speechbrain\.pretrained.*deprecated.*",
+    category=UserWarning,
+)
+warnings.filterwarnings(
+    "ignore",
+    message=r".*torchaudio\._backend\.(set_audio_backend|get_audio_backend).*deprecated.*",
+    category=UserWarning,
+)
+warnings.filterwarnings(
+    "ignore",
+    message=r".*torchaudio\.backend\.common\.AudioMetaData.*moved.*",
+    category=UserWarning,
+)
+
 model = None
+device = "cpu"
+MAX_SUBTITLE_DURATION = 8.0
+MAX_CHARS_PER_LINE = 34
+MAX_SUBTITLE_LINES = 2
+PAUSE_GAP_SECONDS = 0.70
+MIN_SUBTITLE_DURATION = 1.0
+START_SHIFT_SECONDS = 0.04
+END_PAD_SECONDS = 0.12
+MIN_CUE_GAP_SECONDS = 0.12
+MERGEABLE_GAP_SECONDS = 0.45
+SHORT_CUE_DURATION_SECONDS = 1.35
+ASR_OPTIONS = {
+    "max_new_tokens": None,
+    "clip_timestamps": "0",
+    "hallucination_silence_threshold": None,
+    "hotwords": None,
+}
 
-@worker_process_init.connect
-def on_worker_init(**_):
-    """
-    Load the Whisper model only once when a Celery worker process starts.
-    """
+
+def get_model_source():
+    return os.environ.get("WHISPER_MODEL_NAME") or os.environ.get(
+        "WHISPER_MODEL_PATH",
+        "/models/faster-whisper-large-v3",
+    )
+
+
+def normalize_subtitle_text(text):
+    return " ".join(text.split())
+
+
+def split_text_into_lines(text):
+    words = text.split()
+    if not words:
+        return []
+
+    lines = []
+    current_line = words[0]
+
+    for word in words[1:]:
+        candidate = f"{current_line} {word}"
+        if len(candidate) <= MAX_CHARS_PER_LINE:
+            current_line = candidate
+            continue
+
+        lines.append(current_line)
+        current_line = word
+
+        if len(lines) >= MAX_SUBTITLE_LINES:
+            return None
+
+    lines.append(current_line)
+    if len(lines) > MAX_SUBTITLE_LINES:
+        return None
+
+    return lines
+
+
+def is_short_call_segment(text):
+    normalized = normalize_subtitle_text(text).replace("\n", " ").strip()
+    tokens = [token.strip(".,!?-\"'") for token in normalized.split() if token.strip(".,!?-\"'")]
+    if not tokens:
+        return False
+    if len(tokens) <= 2:
+        return True
+    lowered = [token.lower() for token in tokens]
+    return len(set(lowered)) == 1
+
+
+def ends_with_hard_boundary(text):
+    normalized = normalize_subtitle_text(text)
+    return normalized.endswith((".", "?", "!"))
+
+
+def starts_with_dialogue_marker(text):
+    normalized = normalize_subtitle_text(text)
+    return normalized.startswith(("-", "—"))
+
+
+def merge_adjacent_segments(segments):
+    if not segments:
+        return segments
+
+    merged = [segments[0].copy()]
+
+    for segment in segments[1:]:
+        previous = merged[-1]
+        gap = segment["start"] - previous["end"]
+        previous_text = normalize_subtitle_text(previous["text"])
+        current_text = normalize_subtitle_text(segment["text"])
+        combined_text = f"{previous_text} {current_text}".strip()
+        combined_duration = segment["end"] - previous["start"]
+        previous_is_call = is_short_call_segment(previous["text"])
+        current_is_call = is_short_call_segment(segment["text"])
+        both_are_calls = previous_is_call and current_is_call
+
+        should_merge = (
+            gap <= MERGEABLE_GAP_SECONDS
+            and combined_duration <= MAX_SUBTITLE_DURATION
+            and split_text_into_lines(combined_text) is not None
+            and (
+                both_are_calls
+            )
+        )
+
+        if (
+            not should_merge
+            and both_are_calls
+            and gap <= 0.65
+            and combined_duration <= 4.5
+            and split_text_into_lines(combined_text) is not None
+        ):
+            should_merge = True
+
+        if (
+            not should_merge
+            and gap <= 0.12
+            and not ends_with_hard_boundary(previous["text"])
+            and not starts_with_dialogue_marker(current["text"])
+            and not previous_is_call
+            and not current_is_call
+            and (
+                (previous["end"] - previous["start"]) <= SHORT_CUE_DURATION_SECONDS
+                or (segment["end"] - segment["start"]) <= SHORT_CUE_DURATION_SECONDS
+            )
+            and combined_duration <= 3.8
+            and split_text_into_lines(combined_text) is not None
+        ):
+            should_merge = True
+
+        if should_merge:
+            previous["end"] = segment["end"]
+            previous["text"] = "\n".join(split_text_into_lines(combined_text))
+        else:
+            merged.append(segment.copy())
+
+    return merged
+
+
+def build_subtitle_segments(words):
+    segments = []
+    current_words = []
+    start_time = None
+    last_end = None
+    previous_segment_end = None
+
+    def flush_segment(end_time):
+        nonlocal current_words, start_time, last_end, previous_segment_end
+
+        if not current_words or start_time is None or end_time is None:
+            current_words = []
+            start_time = None
+            return
+
+        adjusted_start = max(0.0, start_time + START_SHIFT_SECONDS)
+        if previous_segment_end is not None:
+            adjusted_start = max(adjusted_start, previous_segment_end + MIN_CUE_GAP_SECONDS)
+        adjusted_end = max(adjusted_start + MIN_SUBTITLE_DURATION, end_time + END_PAD_SECONDS)
+        adjusted_end = min(adjusted_end, adjusted_start + MAX_SUBTITLE_DURATION)
+
+        segment_text = normalize_subtitle_text(" ".join(current_words).strip())
+        lines = split_text_into_lines(segment_text)
+        if not lines:
+            current_words = []
+            start_time = None
+            last_end = None
+            return
+        if lines is None:
+            current_words = current_words[:-1]
+            if not current_words or last_end is None:
+                current_words = []
+                start_time = None
+                last_end = None
+                return
+            flush_segment(last_end)
+            return
+
+        segments.append({
+            "start": adjusted_start,
+            "end": adjusted_end,
+            "text": "\n".join(lines),
+        })
+
+        previous_segment_end = adjusted_end
+        current_words = []
+        start_time = None
+        last_end = None
+
+    for w in words:
+        word = (w.get("word") or w.get("text") or "").strip()
+        start = w.get("start")
+        end = w.get("end")
+
+        if not word or start is None or end is None:
+            continue
+
+        if start_time is None:
+            start_time = start
+
+        if last_end is not None and start - last_end > PAUSE_GAP_SECONDS:
+            flush_segment(last_end)
+            start_time = start
+
+        candidate_words = current_words + [word]
+        candidate_text = " ".join(candidate_words)
+        candidate_duration = end - start_time
+        candidate_lines = split_text_into_lines(candidate_text)
+        exceeds_limits = (
+            candidate_lines is None
+            or candidate_duration > MAX_SUBTITLE_DURATION
+        )
+
+        if current_words and exceeds_limits:
+            flush_segment(last_end)
+            start_time = start
+            candidate_words = [word]
+            candidate_text = word
+
+        current_words = candidate_words
+        last_end = end
+
+        if word.endswith((".", "?", "!")) and (end - start_time) >= MIN_SUBTITLE_DURATION:
+            flush_segment(end)
+
+    flush_segment(last_end)
+    return merge_adjacent_segments(segments)
+
+
+def load_whisperx_model(whisperx, model_source, compute_type):
+    from faster_whisper import WhisperModel as FasterWhisperModel
+
+    original_init = FasterWhisperModel.__init__
+
+    def patched_init(self, *args, **kwargs):
+        kwargs.pop("use_auth_token", None)
+        return original_init(self, *args, **kwargs)
+
+    FasterWhisperModel.__init__ = patched_init
+    try:
+        return whisperx.load_model(
+            model_source,
+            device,
+            compute_type=compute_type,
+            asr_options=ASR_OPTIONS,
+        )
+    finally:
+        FasterWhisperModel.__init__ = original_init
+
+
+def escape_subtitle_path(path):
+    escaped = os.path.abspath(path).replace("\\", "/")
+    escaped = escaped.replace(":", r"\:")
+    escaped = escaped.replace(",", r"\,")
+    escaped = escaped.replace("'", r"\'")
+    escaped = escaped.replace("[", r"\[")
+    escaped = escaped.replace("]", r"\]")
+    return escaped
+
+
+def get_model():
     global model
-    logger.info("Celery worker process initializing...")
-    model = whisper.load_model("base")
-    logger.info("Whisper model loaded into worker process.")
+
+    if model is not None:
+        return model
+
+    import whisperx
+
+    model_source = get_model_source()
+    logger.info(f"Loading Whisper model from: {model_source}")
+    model = load_whisperx_model(whisperx, model_source, "float32")
+    logger.info("Whisper model loaded successfully")
+    return model
 
 
+# -----------------------------------
+# Format time for SRT
+# -----------------------------------
+def format_time(seconds):
+
+    hours = int(seconds // 3600)
+    minutes = int((seconds % 3600) // 60)
+    secs = int(seconds % 60)
+    millis = int((seconds - int(seconds)) * 1000)
+
+    return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
+
+
+# -----------------------------------
+# Main Celery Task
+# -----------------------------------
 @shared_task
 def process_video_task(video_id):
-    """
-    A Celery task to process a video:
-    1. Burns the original (Malay) subtitles directly into the video.
-    2. Provides other selected languages as downloadable .srt files.
-    3. Saves the final video to a title-based directory structure.
-    """
-    if model is None:
-        logger.error("Whisper model is not loaded in the Celery worker!")
-        raise RuntimeError("Whisper model not loaded. Aborting task.")
+    import whisperx
+    whisper_model = get_model()
 
-    logger.info(f"Starting video processing for video_id: {video_id}")
-    video = None
+    logger.info(f"Starting processing for video {video_id}")
+
+    video = Video.objects.get(id=video_id)
+
+    video.status = "processing"
+    video.processing_started_at = timezone.now()
+    video.error_message = ""
+    video.save(update_fields=["status", "processing_started_at", "error_message"])
+
     try:
-        video = Video.objects.get(id=video_id)
-        video.status = 'processing'
-        video.save()
-        logger.info(f"Video status set to 'processing' for video_id: {video_id}")
 
-        # 1. Transcribe Audio (assuming Malay as per requirement)
-        logger.info(f"Step 1: Starting audio transcription for video_id: {video_id}")
-        result = model.transcribe(video.original_video.path, fp16=True)
-        detected_language = result['language']
-        logger.info(f"Transcription complete. Detected language: '{detected_language}' for video_id: {video_id}")
-        
-        # 2. Save Original (Malay) Transcription
-        logger.info(f"Step 2: Saving original '{detected_language}' subtitle file for video_id: {video_id}")
-        original_srt_path = os.path.join(settings.MEDIA_ROOT, 'subtitles', f'{video.id}_{detected_language}.srt')
-        os.makedirs(os.path.dirname(original_srt_path), exist_ok=True)
-        with open(original_srt_path, "w", encoding="utf-8") as srt_file:
-            for i, segment in enumerate(result['segments']):
-                start_time = str(datetime.timedelta(seconds=int(segment['start']))) + ',000'
-                end_time = str(datetime.timedelta(seconds=int(segment['end']))) + ',000'
-                text = segment['text']
-                srt_file.write(f"{i+1}\n{start_time} --> {end_time}\n{text.strip()}\n\n")
-        
-        with open(original_srt_path, 'rb') as f:
-            video.subtitles.create(language=detected_language, srt_file=ContentFile(f.read(), name=f'{video.id}_{detected_language}.srt'))
-        logger.info(f"Original '{detected_language}' subtitle saved for video_id: {video_id}")
+        # -----------------------------------
+        # STEP 1 Extract audio
+        # -----------------------------------
+        logger.info("Extracting audio")
 
-        # 3. Generate .srt files for other requested languages
-        logger.info(f"Step 3: Generating separate .srt files for other languages for video_id: {video_id}")
-        
-        for lang in video.languages:
-            if lang == detected_language:
-                continue
+        audio_folder = os.path.join(settings.MEDIA_ROOT, "audio")
+        os.makedirs(audio_folder, exist_ok=True)
 
-            logger.info(f"Translating from '{detected_language}' to '{lang}' for video_id: {video_id}")
-            translated_srt_path = os.path.join(settings.MEDIA_ROOT, 'subtitles', f'{video.id}_{lang}.srt')
-            has_content = False
-            with open(translated_srt_path, "w", encoding="utf-8") as srt_file:
-                for i, segment in enumerate(result['segments']):
-                    logger.info(f"Translating segment {i+1}/{len(result['segments'])} to '{lang}' for video_id: {video_id}")
-                    start_time = str(datetime.timedelta(seconds=int(segment['start']))) + ',000'
-                    end_time = str(datetime.timedelta(seconds=int(segment['end']))) + ',000'
-                    translated_text = GoogleTranslator(source=detected_language, target=lang).translate(segment['text'])
-                    if translated_text and translated_text.strip():
-                        srt_file.write(f"{i+1}\n{start_time} --> {end_time}\n{translated_text.strip()}\n\n")
-                        has_content = True
-            
-            if has_content:
-                with open(translated_srt_path, 'rb') as f:
-                    video.subtitles.create(language=lang, srt_file=ContentFile(f.read(), name=f'{video.id}_{lang}.srt'))
-                logger.info(f"Translation to '{lang}' successful for video_id: {video_id}")
-            else:
-                os.remove(translated_srt_path)
-                logger.warning(f"Translation to '{lang}' produced empty file, skipping. video_id: {video_id}")
-
-        # 4. Burn original subtitles into the video
-        logger.info(f"Step 4: Starting ffmpeg processing to burn in '{detected_language}' subtitles for video_id: {video_id}")
-        
-        # Define the output path based on the new model structure
-        output_filename = f"{video.id}.mp4"
-        output_folder = os.path.join(settings.MEDIA_ROOT, 'processed_videos', slugify(video.title))
-        processed_video_path = os.path.join(output_folder, output_filename)
-        os.makedirs(output_folder, exist_ok=True)
-        
-        input_video = ffmpeg.input(video.original_video.path)
-        input_audio = input_video.audio
+        audio_path = os.path.join(audio_folder, f"{video.id}.wav")
 
         (
             ffmpeg
             .input(video.original_video.path)
-            .filter('subtitles', original_srt_path)
-            .output(input_audio, processed_video_path) # Combine filtered video with original audio
-            .run(overwrite_output=True, quiet=False)
+            .output(audio_path, ac=1, ar=16000)
+            .run(overwrite_output=True)
         )
-        logger.info(f"ffmpeg burn-in processing complete for video_id: {video_id}")
 
-        # 5. Save processed video to model
-        logger.info(f"Step 5: Saving processed video to model for video_id: {video_id}")
-        with open(processed_video_path, 'rb') as f:
-            video.processed_video.save(output_filename, ContentFile(f.read()))
+        logger.info(f"Audio extracted to {audio_path}")
 
-        video.status = 'complete'
-        video.processed_at = datetime.datetime.now()
-        video.save()
-        logger.info(f"Video processing complete for video_id: {video_id}. Status set to 'complete'.")
+        # -----------------------------------
+        # STEP 2 Whisper transcription
+        # -----------------------------------
+        logger.info("Running Whisper transcription")
 
-    except Exception as e:
-        logger.error(f"An error occurred during video processing for video_id: {video_id}: {e}", exc_info=True)
-        if video:
-            video.status = 'failed'
-            video.save()
-            logger.warning(f"Video status set to 'failed' for video_id: {video_id}")
-    finally:
-        ssl._create_default_https_context = ssl.create_default_context
+        result = whisper_model.transcribe(audio_path)
+
+        detected_language = result["language"]
+
+        logger.info(f"Detected language: {detected_language}")
+        logger.info(f"Raw transcript segments: {len(result.get('segments', []))}")
+        for index, segment in enumerate(result.get("segments", [])[:10], start=1):
+            logger.info(
+                "Transcript %s: [%.2f -> %.2f] %s",
+                index,
+                segment.get("start", 0.0),
+                segment.get("end", 0.0),
+                (segment.get("text") or "").strip(),
+            )
+
+        # -----------------------------------
+        # STEP 3 Alignment (WhisperX)
+        # -----------------------------------
+        logger.info("Loading alignment model")
+
+        model_a, metadata = whisperx.load_align_model(
+            language_code=detected_language,
+            device=device,
+            model_name="WAV2VEC2_ASR_LARGE_LV60K_960H",
+            model_dir="/code/huggingface_cache"
+        )
+
+        logger.info("Running word alignment")
+
+        aligned = whisperx.align(
+            result["segments"],
+            model_a,
+            metadata,
+            audio_path,
+            device
+        )
+
+        words = aligned["word_segments"]
+
+        logger.info(f"Total words detected: {len(words)}")
+        for index, word in enumerate(words[:20], start=1):
+            logger.info(
+                "Word %s: [%.2f -> %.2f] %s",
+                index,
+                word.get("start", 0.0) or 0.0,
+                word.get("end", 0.0) or 0.0,
+                (word.get("word") or word.get("text") or "").strip(),
+            )
+
+        # -----------------------------------
+        # STEP 4 Subtitle segmentation rules
+        # -----------------------------------
+        logger.info("Generating subtitle segments")
+
+        subtitle_segments = build_subtitle_segments(words)
+
+        logger.info(f"Generated {len(subtitle_segments)} subtitle segments")
+        for index, segment in enumerate(subtitle_segments[:10], start=1):
+            logger.info(
+                "Subtitle %s: [%.2f -> %.2f] %s",
+                index,
+                segment["start"],
+                segment["end"],
+                segment["text"],
+            )
+
+        # -----------------------------------
+        # STEP 5 Write SRT file
+        # -----------------------------------
+        logger.info("Writing SRT file")
+
+        subtitle_folder = os.path.join(settings.MEDIA_ROOT, "subtitles")
+        os.makedirs(subtitle_folder, exist_ok=True)
+
+        safe_title = slugify(video.title) or str(video.id)
+        srt_path = os.path.join(subtitle_folder, f"{safe_title}_{detected_language}.srt")
+
+        with open(srt_path, "w", encoding="utf-8") as srt_file:
+            for i, segment in enumerate(subtitle_segments, start=1):
+                srt_file.write(f"{i}\n")
+                srt_file.write(
+                    f"{format_time(segment['start'])} --> {format_time(segment['end'])}\n"
+                )
+                srt_file.write(f"{segment['text']}\n\n")
+
+        logger.info(f"SRT file written to {srt_path}")
+
+        # -----------------------------------
+        # STEP 6 Burn subtitles into video
+        # -----------------------------------
+        logger.info("Burning subtitles into video")
+
+        processed_folder = os.path.join(settings.MEDIA_ROOT, "processed")
+        os.makedirs(processed_folder, exist_ok=True)
+
+        output_path = os.path.join(processed_folder, f"{safe_title}_subtitled.mp4")
+        if not os.path.isfile(srt_path):
+            raise FileNotFoundError(f"SRT file missing before burn-in: {srt_path}")
+
+        subtitle_filter_path = escape_subtitle_path(srt_path)
+
+        ffmpeg.input(video.original_video.path).output(
+            output_path,
+            vf=f"subtitles=filename='{subtitle_filter_path}'",
+            vcodec="libx264",
+            acodec="aac"
+        ).run(overwrite_output=True)
+
+        logger.info(f"Processed video saved to {output_path}")
+
+        # -----------------------------------
+        # STEP 7 Save subtitle model
+        # -----------------------------------
+        logger.info("Saving subtitle record")
+
+        with open(srt_path, "rb") as srt_file:
+            subtitle_content = ContentFile(srt_file.read())
+            subtitle_name = os.path.basename(srt_path)
+
+            subtitle_obj = video.subtitles.create(language=detected_language)
+            subtitle_obj.srt_file.save(subtitle_name, subtitle_content, save=True)
+
+        # -----------------------------------
+        # STEP 8 Attach processed video to model
+        # -----------------------------------
+        with open(output_path, "rb") as out_file:
+            video.processed_video.save(os.path.basename(output_path), ContentFile(out_file.read()), save=False)
+
+        video.status = "complete"
+        video.processed_at = timezone.now()
+        video.error_message = ""
+        video.save(update_fields=["processed_video", "status", "processed_at", "error_message"])
+
+        logger.info(f"Video {video_id} completed successfully")
+
+    except Exception as exc:
+        logger.exception(f"Processing failed: {exc}")
+        video.status = "failed"
+        video.error_message = str(exc)
+        video.save(update_fields=["status", "error_message"])
+        raise

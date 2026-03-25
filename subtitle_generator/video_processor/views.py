@@ -6,6 +6,14 @@ from django.urls import reverse
 from .tasks import process_video_task
 from collections import defaultdict
 
+STALE_PROCESSING_TIMEOUT_MINUTES = 240
+
+
+def refresh_stale_video(video):
+    video.mark_stale_as_failed(timeout_minutes=STALE_PROCESSING_TIMEOUT_MINUTES)
+    return video
+
+
 def processed_videos_list(request):
     """
     Displays a list of all completely processed videos, grouped by title.
@@ -59,5 +67,6 @@ def video_status(request, video_id):
         video = Video.objects.get(id=video_id)
     except Video.DoesNotExist:
         return render(request, 'video_processor/not_found.html')
-        
+
+    refresh_stale_video(video)
     return render(request, 'video_processor/status.html', {'video': video})
