@@ -35,3 +35,4 @@ db.sqlite3
 *.wav
 *.mp3
 *.srt
+*.pem

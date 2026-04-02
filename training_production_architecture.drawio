@@ -1,0 +1,79 @@
+<mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36" version="29.6.6">
+  <diagram id="training-prod" name="Training Production Architecture">
+    <mxGraphModel dx="1763" dy="1134" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="client" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=16;" value="Client Media&#xa;Video / Audio / Approved SRT / Glossary" vertex="1">
+          <mxGeometry height="100" width="250" x="50" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="ingest" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=16;" value="Data Ingestion / Storage Layer&#xa;Raw media + metadata + versioned datasets" vertex="1">
+          <mxGeometry height="100" width="290" x="380" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="labeled" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" value="Labeled Dataset Builder&#xa;Audio-text pairs from approved SRT" vertex="1">
+          <mxGeometry height="100" width="250" x="770" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="unlabeled" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=15;" value="Unlabeled Audio Store&#xa;Domain adaptation source" vertex="1">
+          <mxGeometry height="100" width="250" x="770" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="supervised" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=15;" value="Supervised ASR Training&#xa;Fine-tune on labeled client data" vertex="1">
+          <mxGeometry height="100" width="250" x="1110" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ssl" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=15;" value="Self-Supervised Adaptation&#xa;Domain speech representation learning" vertex="1">
+          <mxGeometry height="100" width="250" x="1110" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="eval" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;" value="Candidate Evaluation&#xa;WER / CER / glossary accuracy / QA" vertex="1">
+          <mxGeometry height="100" width="250" x="1110" y="410" as="geometry" />
+        </mxCell>
+        <mxCell id="registry" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=15;" value="Model Registry / Approval" vertex="1">
+          <mxGeometry height="80" width="250" x="1110" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="worker" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d4e1f5;strokeColor=#6c8ebf;fontSize=15;" value="Subtitle Worker&#xa;Transcription + Alignment + Segmentation + Translation" vertex="1">
+          <mxGeometry height="100" width="280" x="1450" y="410" as="geometry" />
+        </mxCell>
+        <mxCell id="emotion" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=15;dashed=1;" value="Optional Emotion / Context Layer&#xa;Audio emotion model + LLM post-processing" vertex="1">
+          <mxGeometry height="90" width="280" x="1450" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="feedback" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=15;" value="Human Review / Feedback Loop&#xa;Approved SRT becomes future training data" vertex="1">
+          <mxGeometry height="90" width="280" x="1450" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="client" style="endArrow=block;html=1;" target="ingest" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="ingest" style="endArrow=block;html=1;" target="labeled" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="ingest" style="endArrow=block;html=1;" target="unlabeled" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="labeled" style="endArrow=block;html=1;" target="supervised" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="unlabeled" style="endArrow=block;html=1;" target="ssl" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="supervised" style="endArrow=block;html=1;" target="eval" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="ssl" style="endArrow=block;html=1;" target="eval" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="eval" style="endArrow=block;html=1;" target="registry" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="registry" style="endArrow=block;html=1;" target="worker" value="deploy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="worker" style="endArrow=block;html=1;dashed=1;" target="emotion" value="context / tone">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="worker" style="endArrow=block;html=1;" target="feedback" value="approved outputs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="feedback" style="endArrow=block;html=1;" target="ingest" value="future training data">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
