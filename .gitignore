@@ -1,6 +1,8 @@
 # Python
 __pycache__/
 *.pyc
+.venv/
+.venv-training/
 
 # Django
 *.log
@@ -8,11 +10,28 @@ db.sqlite3
 
 # Media files
 /mediafiles/
+/subtitle_generator/mediafiles/
 
 # Environment
 .env
+*.pem
 
 # Docker
 .dockerignore
 
 /New Folder With Items
+
+# Training artifacts and datasets
+/training/data/raw/
+/training/data/extracted_audio/
+/training/data/segments/
+/training/outputs/
+
+# Large local files
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.wav
+*.mp3
+*.srt
