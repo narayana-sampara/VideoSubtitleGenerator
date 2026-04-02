@@ -1,50 +1,357 @@
-# Video Subtitle Generator
+ Video Subtitle Generator
 
-This project is a standalone Django application that generates subtitles for uploaded videos in multiple languages. It uses OpenAI's Whisper model for transcription and DeepL for translation, with Celery and Redis managing the asynchronous processing tasks. The entire application is containerized using Docker for easy setup and deployment.
+This project is a standalone Django application for video subtitle generation. It includes:
 
-## Features
+- a web upload flow
+- an asynchronous subtitle worker
+- WhisperX-based transcription and alignment
+- subtitle segmentation and `.srt` generation
+- an optional training PoC pipeline for improving transcription quality using client-provided video and approved subtitle files
 
--   **Video Upload**: Upload video files through a simple web interface.
--   **Multi-Language Subtitle Generation**: Select from a list of target languages for subtitle creation.
--   **Background Processing**: Video processing is handled asynchronously by Celery workers, so you can upload multiple videos without waiting.
--   **Status Tracking**: Monitor the real-time status of your video processing tasks.
--   **Containerized**: The entire stack (Django, Celery, Redis) is managed by Docker Compose for one-command setup.
+The current project has two major tracks:
 
-## Prerequisites
+1. Inference / subtitle generation
+2. PoC training / model adaptation
 
--   [Docker](https://www.docker.com/get-started)
--   [Docker Compose](https://docs.docker.com/compose/install/)
+---
 
-## Getting Started
+ 1. Current Architecture
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/saikusal/VideoSubtitleGenerator.git
-    cd VideoSubtitleGenerator
-    ```
+Inference pipeline
+- Django web app for upload and status tracking
+- Celery worker for background subtitle processing
+- Redis as the task broker
+- FFmpeg for audio extraction and subtitle burn-in
+- WhisperX for transcription orchestration and word alignment
+- faster-whisper / CTranslate2-style inference inside the worker path
 
-2.  **Build and run the application:**
-    Use Docker Compose to build the images and start the services.
-    ```bash
-    docker-compose up --build
-    ```
-    The application will be accessible at [http://localhost:8001](http://localhost:8001).
+ Training pipeline
+- extract normalized audio from a client video
+- parse approved reference SRT
+- segment audio using subtitle timestamps
+- create train and validation manifests
+- fine-tune a Whisper-compatible model
+- later convert the trained model into a worker-compatible format
 
-## How to Use
+---
 
-1.  Navigate to [http://localhost:8001](http://localhost:8001) in your web browser.
-2.  Fill in the video title.
-3.  Select the video file you want to process.
-4.  Choose one or more languages for subtitle generation.
-5.  Click "Upload and Process".
-6.  You will be redirected to a status page where you can monitor the progress of the subtitle generation.
-7.  Once processing is complete, you can view the video and download the generated subtitle files.
+ 2. Project Layout
 
-## Project Structure
+- `subtitle_generator/`
+  Django project and subtitle worker code
+- `subtitle_generator/video_processor/tasks.py`
+  Main worker pipeline for subtitle generation
+- `training/`
+  PoC training workflow, scripts, data, manifests, and checkpoints
+- `process_video_srt.py`
+  Standalone script path kept in the repo, but the main production path is the worker
+- `requirements.txt`
+  Runtime dependencies for the subtitle application
+- `requirements.training.txt`
+  Separate dependencies for PoC training
+- `docker-compose.yml`
+  Web, worker, and Redis services
 
--   `subtitle_generator/`: The main Django project directory.
--   `video_processor/`: The Django app containing the core logic for video processing and subtitle generation.
--   `templates/`: Houses the Django templates for the user interface.
--   `Dockerfile`: Defines the Docker image for the Django application and Celery workers.
--   `docker-compose.yml`: Configures and links the `web`, `worker`, and `redis` services.
--   `requirements.txt`: Lists the Python dependencies for the project.
+---
+
+ 3. Runtime Prerequisites
+
+ For subtitle generation
+- Docker
+- Docker Compose plugin
+- enough CPU / RAM for the worker
+- FFmpeg available in the worker image
+
+ For PoC training
+- Python 3
+- `venv`
+- FFmpeg
+- GPU-backed Linux server recommended
+- NVIDIA driver installed and working
+- Hugging Face model download access
+
+Recommended GPU server for PoC training:
+- AWS `g5.xlarge`
+- Ubuntu 22.04 LTS
+- `x86_64`
+
+---
+
+ 4. Inference Setup
+
+ 4.1 Clone and open the project
+```bash
+git clone <your-repo-url>
+cd VideoSubtitleGenerator
+```
+
+ 4.2 Build and run the app
+```bash
+docker compose build --no-cache
+docker compose up -d
+docker compose exec web python manage.py migrate
+```
+
+ 4.3 Access the upload page
+By default:
+```text
+http://<SERVER_IP>:8002/upload/
+```
+
+---
+
+ 5. Runtime Model Behavior
+
+The main worker uses a WhisperX-based subtitle flow:
+
+1. extract audio from uploaded video
+2. transcribe audio
+3. run word-level alignment
+4. segment into subtitle cues using subtitle timing rules
+5. write `.srt`
+6. optionally burn subtitles into the output video
+
+ Main worker code path
+The active worker path is:
+
+`subtitle_generator/video_processor/tasks.py`
+
+That is the main file to update when tuning subtitle timing, segmentation, and worker inference behavior.
+
+---
+
+ 6. Training PoC Overview
+
+The PoC training path is meant to prove that:
+
+- client-provided video and approved SRT can be turned into training data
+- a Whisper-compatible model can be fine-tuned on that data
+- the adapted model can later be evaluated and integrated into the main subtitle worker
+
+This is not the full production training system yet. It is the PoC path.
+
+---
+
+ 7. Training Data Flow
+
+ Input assets
+For supervised PoC training, we need:
+- client video
+- approved reference SRT
+- optionally the baseline SRT generated by the current system
+
+ What the pipeline does
+1. extract normalized audio from the source video
+2. parse the approved reference SRT
+3. cut the full audio into subtitle-aligned segments
+4. pair each audio segment with approved subtitle text
+5. build train and validation manifests
+6. fine-tune a Whisper-compatible model
+7. evaluate the trained model
+8. later convert it for worker use
+
+---
+
+ 8. Training Folder Structure
+
+Expected structure:
+
+```text
+training/
+  README.md
+  data/
+    raw/
+    extracted_audio/
+    reference_srt/
+    baseline_srt/
+    segments/
+    manifests/
+  outputs/
+    eval_reports/
+    checkpoints/
+  scripts/
+    extract_audio.py
+    build_dataset_from_srt.py
+    evaluate_srt_against_reference.py
+    train_poc_asr.py
+    train_whisper_poc.py
+    infer_whisper_poc.py
+```
+
+---
+
+ 9. Training Environment Setup
+
+ 9.1 Create training virtualenv
+```bash
+cd /home/ubuntu/VideoSubtitleGenerator
+python3 -m venv .venv-training
+source .venv-training/bin/activate
+python -m pip install --upgrade pip
+```
+
+ 9.2 Install training dependencies
+```bash
+pip install -r requirements.training.txt
+```
+
+ 9.3 Install GPU-enabled PyTorch
+For a CUDA 12.1 wheel:
+```bash
+pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121
+```
+
+ 9.4 Verify GPU access
+```bash
+nvidia-smi
+python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no-gpu')"
+```
+
+Expected:
+- `nvidia-smi` shows your GPU
+- `torch.cuda.is_available()` returns `True`
+
+---
+
+ 10. How Models Are Downloaded
+
+ Runtime inference models
+The worker path uses the configured runtime model source through environment/config in the application stack.
+
+ PoC training models
+The PoC training script downloads the Whisper model from Hugging Face automatically when you run:
+
+```bash
+python training/scripts/train_whisper_poc.py ...
+```
+
+For example, when using:
+
+```bash
+--model-name "openai/whisper-medium"
+```
+
+the script downloads that model and tokenizer from Hugging Face into the local HF cache.
+
+ Optional Hugging Face token
+If you want faster downloads and fewer rate-limit issues:
+
+```bash
+export HF_TOKEN=<your_token>
+```
+
+This is optional for public models, but recommended.
+
+ Common training model choices
+- `openai/whisper-small`
+- `openai/whisper-medium`
+- `openai/whisper-large-v3`
+
+For the current PoC, recommended first choice:
+- `openai/whisper-medium`
+
+---
+
+ 11. PoC Training: End-to-End Steps
+
+ 11.1 Put the client assets in place
+Copy:
+- client video into `training/data/raw/`
+- approved SRT into `training/data/reference_srt/`
+- baseline/system-generated SRT into `training/data/baseline_srt/`
+
+Example:
+```text
+training/data/raw/client_video.mp4
+training/data/reference_srt/reference.srt
+training/data/baseline_srt/output.srt
+```
+
+ 11.2 Extract audio from the video
+```bash
+python training/scripts/extract_audio.py \
+  --video "training/data/raw/client_video.mp4" \
+  --output "training/data/extracted_audio/client_video.wav"
+```
+
+ 11.3 Build the segmented training dataset from the approved SRT
+```bash
+python training/scripts/build_dataset_from_srt.py \
+  --audio "training/data/extracted_audio/client_video.wav" \
+  --srt "training/data/reference_srt/reference.srt" \
+  --segments-dir "training/data/segments/client_video" \
+  --manifest "training/data/manifests/client_video.jsonl"
+```
+
+This creates:
+- per-segment audio snippets
+- a manifest file with `audio_path`, text, and timing
+
+ 11.4 Compare current output against the reference
+```bash
+python training/scripts/evaluate_srt_against_reference.py \
+  --reference "training/data/reference_srt/reference.srt" \
+  --candidate "training/data/baseline_srt/output.srt" \
+  --report "training/outputs/eval_reports/baseline_report.json"
+```
+
+This gives the baseline gap before training.
+
+ 11.5 Prepare train / validation split
+```bash
+python training/scripts/train_poc_asr.py \
+  --manifest "training/data/manifests/client_video.jsonl" \
+  --output-dir "training/outputs/checkpoints/poc_run_01"
+```
+
+This creates:
+- `train.jsonl`
+- `validation.jsonl`
+- dataset readiness summary
+
+ 11.6 Run Whisper-compatible training
+Recommended PoC command:
+```bash
+python training/scripts/train_whisper_poc.py \
+  --train-manifest "training/outputs/checkpoints/poc_run_01/train.jsonl" \
+  --validation-manifest "training/outputs/checkpoints/poc_run_01/validation.jsonl" \
+  --output-dir "training/outputs/checkpoints/whisper_poc_run_01" \
+  --model-name "openai/whisper-medium" \
+  --epochs 3
+```
+
+ 11.7 Run inference on sample validation records
+After training:
+```bash
+python training/scripts/infer_whisper_poc.py \
+  --manifest "training/outputs/checkpoints/poc_run_01/validation.jsonl" \
+  --model-path "training/outputs/checkpoints/whisper_poc_run_01" \
+  --num-samples 10 \
+  --report "training/outputs/eval_reports/whisper_poc_samples.json"
+```
+
+This lets you compare:
+- reference text
+- trained model prediction
+
+---
+
+ 12. How To Know Training Is Complete
+
+Training is complete when:
+- the Python command returns to the shell prompt
+- `final_metrics.json` exists in the output folder
+
+Check with:
+```bash
+ls /home/ubuntu/VideoSubtitleGenerator/training/outputs/checkpoints/whisper_poc_run_01/final_metrics.json
+cat /home/ubuntu/VideoSubtitleGenerator/training/outputs/checkpoints/whisper_poc_run_01/final_metrics.json
+```
+
+---
+ 17. Notes
+
+- The main worker subtitle logic should be updated in:
+  - `subtitle_generator/video_processor/tasks.py`
+- The training scripts are intentionally kept separate from runtime worker logic.
+- Large media files, checkpoints, and local environments should stay out of git.
