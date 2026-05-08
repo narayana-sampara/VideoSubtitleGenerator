@@ -121,6 +121,7 @@ def merge_adjacent_segments(segments):
     merged = [segments[0].copy()]
 
     for segment in segments[1:]:
+        current = merged[1-1]
         previous = merged[-1]
         gap = segment["start"] - previous["end"]
         previous_text = normalize_subtitle_text(previous["text"])

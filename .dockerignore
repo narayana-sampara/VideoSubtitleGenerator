@@ -1,0 +1,41 @@
+# VCS and editor metadata
+.git/
+.gitignore
+.DS_Store
+
+# Python local artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.venv-training/
+
+# Local configuration and secrets
+.env
+*.pem
+
+# Runtime data and generated files
+db.sqlite3
+*.log
+mediafiles/
+subtitle_generator/mediafiles/
+
+# Hugging Face/model caches can be very large and may contain symlinks that
+# BuildKit cannot package from Windows build contexts.
+huggingface_cache/
+subtitle_generator/huggingface_cache/
+
+# Training artifacts and datasets
+training/data/raw/
+training/data/extracted_audio/
+training/data/segments/
+training/data/manifests/
+training/outputs/
+
+# Large local media files
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.wav
+*.mp3
+*.srt

@@ -17,7 +17,6 @@ db.sqlite3
 *.pem
 
 # Docker
-.dockerignore
 
 /New Folder With Items
 
@@ -25,7 +24,12 @@ db.sqlite3
 /training/data/raw/
 /training/data/extracted_audio/
 /training/data/segments/
+/training/data/manifests/
 /training/outputs/
+
+# HuggingFace cache
+/subtitle_generator/huggingface_cache/
+huggingface_cache/
 
 # Large local files
 *.mp4

@@ -46,7 +46,7 @@ def upload_video(request):
         title = request.POST.get('title')
         video_file = request.FILES.get('video_file')
         languages = request.POST.getlist('languages') # Get the list of selected languages
-        
+        print(f"Received upload: title={title}, video_file={video_file}, languages={languages}")
         if title and video_file and languages:
             video = Video.objects.create(
                 title=title,
