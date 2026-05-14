@@ -50,11 +50,22 @@ docker compose build --no-cache
 if ($LASTEXITCODE -ne 0) { Abort "Docker build failed." }
 
 # ── 4. Start services ───────────────────────────────────────────
-Write-Step "Starting services (redis, web, worker)"
+Write-Step "Starting services (postgres, redis, backend, worker, frontend)"
 docker compose up -d
 if ($LASTEXITCODE -ne 0) { Abort "docker compose up failed." }
 
 # ── 5. Wait for Redis healthcheck ───────────────────────────────
+Write-Step "Waiting for PostgreSQL to become healthy"
+$retries = 0
+while ($retries -lt 30) {
+    $health = docker inspect --format='{{.State.Health.Status}}' (docker compose ps -q postgres) 2>$null
+    if ($health -eq 'healthy') { break }
+    Start-Sleep -Seconds 2
+    $retries++
+}
+if ($health -ne 'healthy') { Abort "PostgreSQL did not become healthy within 60 s." }
+Write-Host "  PostgreSQL is healthy."
+
 Write-Step "Waiting for Redis to become healthy"
 $retries = 0
 while ($retries -lt 30) {
@@ -68,12 +79,12 @@ Write-Host "  Redis is healthy."
 
 # ── 6. Migrations ────────────────────────────────────────────────
 Write-Step "Running Django migrations"
-docker compose exec web python manage.py migrate
+docker compose exec backend python manage.py migrate
 if ($LASTEXITCODE -ne 0) { Abort "Migrations failed." }
 
 # ── 7. Collect static ───────────────────────────────────────────
 Write-Step "Collecting static files"
-docker compose exec web python manage.py collectstatic --noinput 2>$null
+docker compose exec backend python manage.py collectstatic --noinput 2>$null
 
 # ── 8. Quick smoke test ─────────────────────────────────────────
 Write-Step "Smoke-testing http://localhost:8002/upload/"

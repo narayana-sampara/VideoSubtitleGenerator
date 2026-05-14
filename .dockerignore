@@ -15,14 +15,17 @@ __pycache__/
 
 # Runtime data and generated files
 db.sqlite3
+sqlite-data.json
 *.log
 mediafiles/
 subtitle_generator/mediafiles/
+backend/subtitle_generator/mediafiles/
 
 # Hugging Face/model caches can be very large and may contain symlinks that
 # BuildKit cannot package from Windows build contexts.
 huggingface_cache/
 subtitle_generator/huggingface_cache/
+backend/subtitle_generator/huggingface_cache/
 
 # Training artifacts and datasets
 training/data/raw/
@@ -30,6 +33,16 @@ training/data/extracted_audio/
 training/data/segments/
 training/data/manifests/
 training/outputs/
+backend/training/data/raw/
+backend/training/data/extracted_audio/
+backend/training/data/segments/
+backend/training/data/manifests/
+backend/training/outputs/
+
+# Frontend generated dependencies
+frontend/.next/
+frontend/node_modules/
+frontend/out/
 
 # Large local media files
 *.mp4
