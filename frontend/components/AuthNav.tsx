@@ -53,8 +53,8 @@ export function AuthNav() {
         <Link
           key={item.href}
           className={cn(
-            "focus-ring rounded-2xl px-3 py-2 text-sm text-cream/68 transition hover:bg-white/8 hover:text-cream",
-            pathname === item.href && "bg-white/10 text-cream"
+            "focus-ring rounded px-3 py-2 text-sm text-ink-muted transition hover:bg-sunrise/10 hover:text-sunrise",
+            pathname === item.href && "bg-blue-soft text-sunrise"
           )}
           href={item.href}
           onClick={() => setOpen(false)}
@@ -71,7 +71,7 @@ export function AuthNav() {
         <div className="flex items-center justify-between gap-3">
           <MeridianLogo />
           <button
-            className="focus-ring rounded-2xl border border-white/10 p-2 text-cream md:hidden"
+            className="focus-ring rounded border border-line p-2 text-ink md:hidden"
             type="button"
             aria-label={open ? "Close navigation" : "Open navigation"}
             aria-expanded={open}
@@ -83,7 +83,7 @@ export function AuthNav() {
           <div className="hidden items-center gap-2 md:flex">
             {user ? (
               <>
-                <span className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/8 px-3 py-2 text-sm text-cream/78">
+                <span className="inline-flex items-center gap-2 rounded border border-line bg-panel px-3 py-2 text-sm text-ink-muted">
                   <UserRound className="h-4 w-4 text-sunrise" />
                   {user.username}
                 </span>
@@ -94,7 +94,7 @@ export function AuthNav() {
               </>
             ) : (
               <>
-                {isGuest && <span className="rounded-2xl bg-white/8 px-3 py-2 text-xs text-cream/55">Guest studio</span>}
+                {isGuest && <span className="rounded bg-blue-soft px-3 py-2 text-xs text-sunrise">Guest studio</span>}
                 <Button asChild variant="ghost" size="sm">
                   <Link href="/login">
                     <LogIn className="h-4 w-4" />
@@ -109,21 +109,21 @@ export function AuthNav() {
           </div>
         </div>
         {open ? (
-          <div className="mt-3 grid gap-2 border-t border-white/10 pt-3 text-sm md:hidden">
+          <div className="mt-3 grid gap-2 border-t border-line pt-3 text-sm md:hidden">
             {links}
             {user ? (
               <>
                 <span className="px-3 py-2 text-cream/60">{user.username}</span>
-                <button className="focus-ring rounded-2xl px-3 py-2 text-left text-cream/70 hover:bg-white/8" onClick={() => void logout()} type="button">
+                <button className="focus-ring rounded px-3 py-2 text-left text-ink-muted hover:bg-sunrise/10" onClick={() => void logout()} type="button">
                   Logout
                 </button>
               </>
             ) : (
               <>
-                <Link className="focus-ring rounded-2xl px-3 py-2 text-cream/70 hover:bg-white/8" href="/login" onClick={() => setOpen(false)}>
+                <Link className="focus-ring rounded px-3 py-2 text-ink-muted hover:bg-sunrise/10" href="/login" onClick={() => setOpen(false)}>
                   Login
                 </Link>
-                <Link className="focus-ring rounded-2xl bg-sunrise px-3 py-2 font-semibold text-ink" href="/signup" onClick={() => setOpen(false)}>
+                <Link className="focus-ring rounded bg-sunrise px-3 py-2 font-semibold text-white" href="/signup" onClick={() => setOpen(false)}>
                   Start free
                 </Link>
               </>
@@ -131,7 +131,7 @@ export function AuthNav() {
           </div>
         ) : null}
       </nav>
-      <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 rounded-[1.4rem] border border-white/10 bg-ink/82 p-1.5 shadow-glass backdrop-blur-2xl md:hidden" aria-label="Mobile primary navigation">
+      <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 rounded-lg border border-line bg-panel/92 p-1.5 shadow-glass backdrop-blur-2xl md:hidden" aria-label="Mobile primary navigation">
         {primaryLinks.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
@@ -140,8 +140,8 @@ export function AuthNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "focus-ring flex flex-col items-center gap-1 rounded-2xl px-2 py-2 text-[11px] text-cream/58",
-                active && "bg-white/10 text-sunrise"
+                "focus-ring flex flex-col items-center gap-1 rounded px-2 py-2 text-[11px] text-ink-muted",
+                active && "bg-blue-soft text-sunrise"
               )}
             >
               <Icon className="h-4 w-4" />

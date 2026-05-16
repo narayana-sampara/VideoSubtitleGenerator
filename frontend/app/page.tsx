@@ -31,10 +31,10 @@ export default function HomePage() {
   return (
     <div className="overflow-hidden pb-24 md:pb-0">
       <section className="relative px-4 pb-16 pt-10 sm:px-6 lg:px-8 lg:pb-24 lg:pt-18">
-        <div className="absolute left-1/2 top-20 -z-10 h-[34rem] w-[34rem] -translate-x-1/2 rounded-full bg-sunrise/20 blur-3xl" />
+        <div className="absolute left-1/2 top-20 -z-10 h-[34rem] w-[34rem] -translate-x-1/2 rounded-full bg-sunrise/10 blur-3xl" />
         <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1fr_0.9fr]">
           <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/8 px-3 py-1.5 text-sm text-cream/72 backdrop-blur">
+            <div className="inline-flex items-center gap-2 rounded border border-line bg-panel px-3 py-1.5 text-sm text-ink-muted backdrop-blur">
               <Sparkles className="h-4 w-4 text-sunrise" />
               AI captions with human rhythm
             </div>
@@ -79,16 +79,16 @@ export default function HomePage() {
             transition={{ delay: 0.15, duration: 0.7 }}
           >
             <Card className="relative overflow-hidden p-4 sm:p-5">
-              <div className="absolute inset-0 bg-gradient-to-br from-white/12 via-transparent to-sunrise/12" />
-              <div className="relative rounded-[1.4rem] border border-white/10 bg-ink/66 p-3">
-                <div className="aspect-video overflow-hidden rounded-2xl bg-gradient-to-br from-[#27212a] via-[#151922] to-[#0b0d12]">
+              <div className="absolute inset-0 bg-gradient-to-br from-white/50 via-transparent to-blue-soft/60" />
+              <div className="relative rounded-lg border border-line bg-white/60 p-3">
+                <div className="aspect-video overflow-hidden rounded-lg bg-gradient-to-br from-[#eef4fd] via-[#dbeafe] to-[#cfdaf4]">
                   <div className="flex h-full flex-col justify-between p-5">
                     <div className="flex items-center justify-between text-xs text-cream/58">
                       <span>Studio preview</span>
                       <span className="rounded-full bg-mint/15 px-2 py-1 text-mint">AI active</span>
                     </div>
                     <div>
-                      <div className="mx-auto max-w-md rounded-2xl bg-black/40 px-4 py-3 text-center text-xl font-semibold leading-tight text-white shadow-soft backdrop-blur">
+                      <div className="mx-auto max-w-md rounded-lg bg-white/78 px-4 py-3 text-center text-xl font-semibold leading-tight text-ink shadow-soft backdrop-blur">
                         Subtitles that feel cinematic.
                       </div>
                       <Waveform className="mx-auto mt-5 justify-center" />
@@ -164,10 +164,10 @@ export default function HomePage() {
           </div>
           <Card className="overflow-hidden p-4">
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-              <div className="rounded-2xl bg-black/35 p-4">
-                <div className="aspect-video rounded-2xl bg-gradient-to-br from-[#302538] to-[#10131b] p-4">
+              <div className="rounded-lg bg-white/55 p-4">
+                <div className="aspect-video rounded-lg bg-gradient-to-br from-[#eef4fd] to-[#dbeafe] p-4">
                   <div className="flex h-full flex-col justify-end">
-                    <div className="rounded-2xl bg-black/45 p-4 text-center text-xl font-semibold text-white backdrop-blur">
+                    <div className="rounded-lg bg-white/80 p-4 text-center text-xl font-semibold text-ink backdrop-blur">
                       Your story, now readable everywhere.
                     </div>
                   </div>
@@ -204,7 +204,7 @@ export default function HomePage() {
             {testimonials.map(([name, role, quote]) => (
               <Card key={name} className="p-6">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-sunrise to-mint text-sm font-bold text-ink">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-sunrise to-mint text-sm font-bold text-white">
                     {name.slice(0, 2)}
                   </div>
                   <div>

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -17,9 +17,10 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: #10131b;
-  color: #fff7ec;
+  background: #dde8f8;
+  color: #0f1629;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -29,9 +30,16 @@ textarea {
   font: inherit;
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--font-playfair), "Playfair Display", ui-serif, Georgia, serif;
+  font-weight: 400;
+}
+
 ::selection {
-  background: rgba(255, 179, 108, 0.42);
-  color: #fff7ec;
+  background: rgba(37, 99, 235, 0.2);
+  color: #0f1629;
 }
 
 .focus-ring {
@@ -39,7 +47,7 @@ textarea {
 }
 
 .glass-panel {
-  @apply border border-white/10 bg-white/[0.07] shadow-glass backdrop-blur-xl;
+  @apply border border-line bg-panel/85 shadow-glass backdrop-blur-xl;
 }
 
 .light-field {
@@ -47,11 +55,13 @@ textarea {
 }
 
 .dark-field {
-  @apply focus-ring rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-cream outline-none transition placeholder:text-cream/40 focus:border-sunrise/70;
+  @apply focus-ring rounded-2xl border border-line bg-white/70 px-4 py-3 text-sm text-ink outline-none transition placeholder:text-ink/40 focus:border-sunrise/70;
 }
 
 .cinematic-text {
   text-wrap: balance;
+  font-family: var(--font-playfair), "Playfair Display", ui-serif, Georgia, serif;
+  font-weight: 400;
 }
 
 @media (prefers-reduced-motion: reduce) {

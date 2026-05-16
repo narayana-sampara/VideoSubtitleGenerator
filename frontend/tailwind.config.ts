@@ -5,31 +5,37 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ink: "#10131b",
-        night: "#151922",
-        cream: "#fff7ec",
-        mist: "#f6efe4",
-        panel: "#f8f3eb",
-        line: "#e6dacb",
-        sunrise: "#ffb36c",
-        coral: "#ff7b6b",
-        mint: "#74e6c8",
-        violet: "#a995ff",
-        accent: "#ff9d66",
-        primary: "#ff9d66"
+        ink: "#0f1629",
+        night: "#cfdaf4",
+        cream: "#0f1629",
+        mist: "#dde8f8",
+        panel: "#eef4fd",
+        line: "rgba(15, 22, 50, 0.09)",
+        sunrise: "#2563eb",
+        coral: "#ea580c",
+        mint: "#10b981",
+        violet: "#7c3aed",
+        accent: "#2563eb",
+        primary: "#2563eb",
+        "blue-soft": "#dbeafe",
+        "violet-soft": "#ede9fe",
+        "mint-soft": "#d1fae5",
+        "ink-muted": "#4a5578",
+        "ink-soft": "#8494b0"
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"]
+        sans: ["var(--font-space-mono)", "Space Mono", "ui-monospace", "SFMono-Regular", "monospace"],
+        serif: ["var(--font-playfair)", "Playfair Display", "ui-serif", "Georgia", "serif"]
       },
       boxShadow: {
-        soft: "0 24px 70px rgba(16, 19, 27, 0.20)",
-        warm: "0 18px 48px rgba(255, 157, 102, 0.28)",
-        glass: "inset 0 1px 0 rgba(255,255,255,.15), 0 20px 70px rgba(0,0,0,.28)"
+        soft: "0 1px 3px rgba(15, 22, 50, 0.07), 0 4px 16px rgba(15, 22, 50, 0.05)",
+        warm: "0 12px 32px rgba(37, 99, 235, 0.20)",
+        glass: "inset 0 1px 0 rgba(255,255,255,.6), 0 18px 48px rgba(15,22,50,.12)"
       },
       backgroundImage: {
         "cinema-radial":
-          "radial-gradient(circle at 20% 10%, rgba(255,179,108,.32), transparent 28%), radial-gradient(circle at 88% 18%, rgba(116,230,200,.18), transparent 26%), radial-gradient(circle at 54% 82%, rgba(169,149,255,.18), transparent 30%), linear-gradient(135deg, #10131b 0%, #191620 45%, #201914 100%)",
-        "warm-surface": "linear-gradient(135deg, rgba(255,247,236,.96), rgba(246,239,228,.92))"
+          "linear-gradient(135deg, #dde8f8 0%, #eef4fd 48%, #cfdaf4 100%)",
+        "warm-surface": "linear-gradient(135deg, rgba(238,244,253,.98), rgba(219,234,254,.92))"
       },
       keyframes: {
         float: {

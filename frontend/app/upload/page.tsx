@@ -47,7 +47,7 @@ export default function UploadPage() {
             ["Review", "Completed jobs open in the new editor-style workspace for preview and export."]
           ].map(([title, body], index) => (
             <div key={title} className="rounded-2xl border border-white/10 bg-white/[0.05] p-5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sunrise text-sm font-bold text-ink">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sunrise text-sm font-bold text-white">
                 {index + 1}
               </div>
               <h2 className="mt-4 font-semibold text-cream">{title}</h2>
@@ -57,7 +57,7 @@ export default function UploadPage() {
         </div>
 
         <div className="fixed inset-x-4 bottom-20 z-40 md:hidden">
-          <a href="#top" className="focus-ring flex items-center justify-center gap-2 rounded-2xl bg-sunrise px-4 py-3 text-sm font-semibold text-ink shadow-warm">
+          <a href="#top" className="focus-ring flex items-center justify-center gap-2 rounded bg-sunrise px-4 py-3 text-sm font-semibold text-white shadow-warm">
             <Sparkles className="h-4 w-4" />
             Ready when your file is selected
           </a>

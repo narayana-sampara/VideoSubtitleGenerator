@@ -4,26 +4,26 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold transition duration-200 disabled:pointer-events-none disabled:opacity-50",
+  "focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded px-5 py-2.5 text-sm font-bold uppercase tracking-[0.12em] transition duration-200 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         primary:
-          "bg-sunrise text-ink shadow-warm hover:-translate-y-0.5 hover:bg-sunrise/90",
+          "bg-sunrise text-white shadow-warm hover:-translate-y-0.5 hover:bg-[#1d4ed8]",
         secondary:
-          "border border-white/12 bg-white/8 text-cream backdrop-blur hover:bg-white/14",
+          "border border-line bg-transparent text-ink-muted backdrop-blur hover:border-sunrise hover:text-sunrise",
         ghost:
-          "text-cream/78 hover:bg-white/8 hover:text-cream",
+          "text-ink-muted hover:bg-sunrise/10 hover:text-sunrise",
         dark:
-          "bg-ink text-cream shadow-soft hover:-translate-y-0.5 hover:bg-ink/88",
+          "bg-ink text-white shadow-soft hover:-translate-y-0.5 hover:bg-ink/88",
         light:
-          "border border-line/80 bg-white text-ink shadow-sm hover:-translate-y-0.5 hover:border-sunrise/50"
+          "border border-line bg-panel text-ink shadow-sm hover:-translate-y-0.5 hover:border-sunrise/50"
       },
       size: {
-        sm: "min-h-9 rounded-xl px-3 py-2 text-xs",
+        sm: "min-h-9 rounded px-3 py-2 text-xs",
         md: "min-h-11 px-5 py-2.5",
         lg: "min-h-12 px-6 py-3 text-base",
-        icon: "h-11 w-11 rounded-2xl p-0"
+        icon: "h-11 w-11 rounded p-0"
       }
     },
     defaultVariants: {

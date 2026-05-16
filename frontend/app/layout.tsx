@@ -1,13 +1,22 @@
-import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+﻿import type { Metadata, Viewport } from "next";
+import { Playfair_Display, Space_Mono } from "next/font/google";
 import Link from "next/link";
 import { AuthNav } from "@/components/AuthNav";
 import { MeridianMark } from "@/components/MeridianLogo";
 import "./globals.css";
 
-const inter = Inter({
+const spaceMono = Space_Mono({
   subsets: ["latin"],
-  variable: "--font-inter",
+  weight: ["400", "700"],
+  variable: "--font-space-mono",
+  display: "swap"
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-playfair",
   display: "swap"
 });
 
@@ -38,7 +47,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#10131b"
+  themeColor: "#dde8f8"
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -52,26 +61,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   };
 
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${spaceMono.variable} ${playfair.variable}`}>
       <body className="min-h-screen bg-cinema-radial font-sans antialiased">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <div className="pointer-events-none fixed inset-x-0 top-0 z-0 h-72 bg-gradient-to-b from-white/10 to-transparent" />
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-0 h-72 bg-gradient-to-b from-white/55 to-transparent" />
         <div className="relative z-10 flex min-h-screen flex-col">
-          <header className="sticky top-0 z-50 border-b border-white/10 bg-ink/68 backdrop-blur-2xl">
+          <header className="sticky top-0 z-50 border-b border-line bg-mist/90 backdrop-blur-2xl">
             <AuthNav />
           </header>
           <main className="flex-1">{children}</main>
-          <footer className="border-t border-white/10 bg-ink/72 backdrop-blur-xl">
+          <footer className="border-t border-line bg-panel/88 backdrop-blur-xl">
             <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.3fr_2fr] lg:px-8">
               <div>
                 <div className="flex items-center gap-3">
                   <MeridianMark />
                   <span className="text-lg font-semibold">MeridianScribe</span>
                 </div>
-                <p className="mt-4 max-w-md text-sm leading-6 text-cream/62">
+                <p className="mt-4 max-w-md text-sm leading-6 text-ink-muted">
                   AI-native captioning for creators who need fast, cinematic, globally ready video.
                 </p>
               </div>
@@ -96,8 +105,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 ))}
               </div>
             </div>
-            <div className="border-t border-white/10 px-4 py-5 text-center text-xs text-cream/45">
-              © {new Date().getFullYear()} MeridianScribe. All rights reserved.
+            <div className="border-t border-line px-4 py-5 text-center text-xs text-ink-soft">
+              Copyright {new Date().getFullYear()} MeridianScribe. All rights reserved.
             </div>
           </footer>
         </div>
@@ -105,3 +114,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+
