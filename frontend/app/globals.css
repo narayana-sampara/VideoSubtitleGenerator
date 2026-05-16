@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #dde8f8;
+  color: #0f1629;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-playfair), "Playfair Display", ui-serif, Georgia, serif;
+  font-weight: 400;
+}
+
+::selection {
+  background: rgba(37, 99, 235, 0.2);
+  color: #0f1629;
+}
+
+.focus-ring {
+  @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sunrise;
+}
+
+.glass-panel {
+  @apply border border-line bg-panel/85 shadow-glass backdrop-blur-xl;
+}
+
+.light-field {
+  @apply focus-ring rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink shadow-sm outline-none transition placeholder:text-ink/40 focus:border-sunrise;
+}
+
+.dark-field {
+  @apply focus-ring rounded-2xl border border-line bg-white/70 px-4 py-3 text-sm text-ink outline-none transition placeholder:text-ink/40 focus:border-sunrise/70;
+}
+
+.cinematic-text {
+  text-wrap: balance;
+  font-family: var(--font-playfair), "Playfair Display", ui-serif, Georgia, serif;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}

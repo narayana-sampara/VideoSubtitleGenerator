@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+
+{% block title %}Upload Video{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <h1 class="my-4">Upload a Video for Subtitle Generation</h1>
+            <p><a href="{% url 'video_processor:video_library' %}">View Processed Video Library</a></p>
+            <hr>
+            <div class="card card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="title" class="form-label">Video Title:</label>
+                        <input type="text" id="title" name="title" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="video_file" class="form-label">Video File:</label>
+                        <input type="file" id="video_file" name="video_file" class="form-control" accept="video/*" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="languages" class="form-label">Subtitle Languages to Generate:</label>
+                        <select id="languages" name="languages" class="form-select" multiple required>
+                            <option value="auto">Auto detect</option>
+                            {% for language in supported_languages %}
+                                <option value="{{ language.code }}">{{ language.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">Hold Ctrl or Cmd to select multiple.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Upload and Process</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

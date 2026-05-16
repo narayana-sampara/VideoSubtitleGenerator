@@ -2,6 +2,15 @@ Video Subtitle Generator
 
 This repository contains a Django-based subtitle application with a background worker for video processing and a separate training flow for adapting the transcription model used by the worker.
 
+Current monorepo layout:
+
+- `backend/subtitle_generator/` contains the Django app, REST API, WebSocket consumers, and Celery worker.
+- `frontend/` contains the Next.js App Router client.
+- `backend/training/` contains training scripts and training documentation.
+- `docker-compose.yml` starts frontend, backend, worker, PostgreSQL, and Redis services.
+
+API documentation lives in `docs/api.md`; architecture decisions live in `docs/architecture-decisions.md`.
+
 The repository has two main paths.
 
 1. Runtime path
@@ -12,23 +21,23 @@ The repository has two main paths.
 
 Project structure
 
-`subtitle_generator/`
+`backend/subtitle_generator/`
 Main Django project and worker code.
 
-`subtitle_generator/video_processor/tasks.py`
+`backend/subtitle_generator/video_processor/tasks.py`
 Main worker subtitle pipeline.
 
-`training/`
+`backend/training/`
 Training scripts, manifests, evaluation reports, and checkpoints.
 
-`requirements.txt`
+`backend/requirements.txt`
 Runtime dependencies.
 
-`requirements.training.txt`
+`backend/requirements.training.txt`
 Training dependencies.
 
 `docker-compose.yml`
-Web, worker, and Redis services.
+Frontend, backend, worker, PostgreSQL, and Redis services.
 
 Runtime flow
 
@@ -45,7 +54,7 @@ Main runtime code path
 
 The active runtime path is:
 
-`subtitle_generator/video_processor/tasks.py`
+`backend/subtitle_generator/video_processor/tasks.py`
 
 This is the file to update when changing worker subtitle behavior, subtitle segmentation, or worker model loading.
 
@@ -63,13 +72,23 @@ Build and run:
 ```bash
 docker compose build --no-cache
 docker compose up -d
-docker compose exec web python manage.py migrate
+docker compose exec backend python manage.py migrate
 ```
 
 Default upload page:
 
 ```text
 http://<SERVER_IP>:8002/upload/
+```
+
+SQLite to PostgreSQL data migration
+
+If you already have local data in `backend/subtitle_generator/db.sqlite3`, export it before using the new PostgreSQL database, then load it into a fresh PostgreSQL volume:
+
+```bash
+docker compose run --rm --no-deps -e DATABASE_ENGINE=sqlite backend sh -c "python manage.py dumpdata --natural-foreign --natural-primary --exclude contenttypes --exclude auth.Permission --indent 2 > /code/sqlite-data.json"
+docker compose run --rm backend python manage.py migrate
+docker compose run --rm backend python manage.py loaddata /code/sqlite-data.json
 ```
 
 Training flow

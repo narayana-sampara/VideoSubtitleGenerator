@@ -1,23 +1,32 @@
 # Python
 __pycache__/
 *.pyc
+.DS_Store
 .venv/
 .venv-training/
 
 # Django
 *.log
 db.sqlite3
+backend/subtitle_generator/db.sqlite3
+backend/subtitle_generator/sqlite-data.json
+sqlite-data.json
 
 # Media files
 /mediafiles/
 /subtitle_generator/mediafiles/
+/backend/subtitle_generator/mediafiles/
 
 # Environment
 .env
 *.pem
 
-# Docker
-.dockerignore
+# Frontend
+/frontend/.next/
+/frontend/node_modules/
+/frontend/out/
+/frontend/.env.local
+/frontend/npm-debug.log*
 
 /New Folder With Items
 
@@ -25,7 +34,18 @@ db.sqlite3
 /training/data/raw/
 /training/data/extracted_audio/
 /training/data/segments/
+/training/data/manifests/
 /training/outputs/
+/backend/training/data/raw/
+/backend/training/data/extracted_audio/
+/backend/training/data/segments/
+/backend/training/data/manifests/
+/backend/training/outputs/
+
+# HuggingFace cache
+/subtitle_generator/huggingface_cache/
+/backend/subtitle_generator/huggingface_cache/
+huggingface_cache/
 
 # Large local files
 *.mp4

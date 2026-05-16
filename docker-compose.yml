@@ -1,44 +1,120 @@
-version: "3.8"
-
 services:
-  web:
+  backend:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     command: sh /code/entrypoint.sh
+    env_file:
+      - .env
     environment:
-      - DJANGO_SETTINGS_MODULE=subtitle_generator.settings
+      DJANGO_SETTINGS_MODULE: subtitle_generator.settings
+      DATABASE_ENGINE: postgresql
+      POSTGRES_DB: ${POSTGRES_DB:-video_subtitles}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      CELERY_BROKER_URL: redis://redis:6379/0
+      REDIS_URL: redis://redis:6379/0
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRO_PRICE_ID: ${STRIPE_PRO_PRICE_ID:-}
+      STRIPE_ENTERPRISE_PRICE_ID: ${STRIPE_ENTERPRISE_PRICE_ID:-}
+      STRIPE_SUCCESS_URL: ${STRIPE_SUCCESS_URL:-http://localhost:3000/checkout?status=success}
+      STRIPE_CANCEL_URL: ${STRIPE_CANCEL_URL:-http://localhost:3000/pricing}
+      HF_HOME: /code/huggingface_cache
+      TRANSFORMERS_CACHE: /code/huggingface_cache
     volumes:
-      - ./subtitle_generator:/code
+      - ./backend/subtitle_generator:/code
+      - ./backend/training:/code/training
       - mediafiles:/code/mediafiles
+      - ./backend/subtitle_generator/huggingface_cache:/code/huggingface_cache
     ports:
       - "8002:8000"
     depends_on:
-      - redis
-    restart: unless-stopped
-
-  redis:
-    image: redis/redis-stack:latest
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   worker:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     command: celery -A subtitle_generator worker -l info --pool=solo --concurrency=1
+    env_file:
+      - .env
     environment:
-      - DJANGO_SETTINGS_MODULE=subtitle_generator.settings
-      - HF_HUB_DISABLE_SSL_CERTIFICATE_VALIDATION=1
-      - HF_HOME=/code/huggingface_cache
-      - GLIBC_TUNABLES=glibc.rtld.execstack=2
-      - WHISPER_MODEL_NAME=medium
+      DJANGO_SETTINGS_MODULE: subtitle_generator.settings
+      DATABASE_ENGINE: postgresql
+      POSTGRES_DB: ${POSTGRES_DB:-video_subtitles}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      CELERY_BROKER_URL: redis://redis:6379/0
+      REDIS_URL: redis://redis:6379/0
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRO_PRICE_ID: ${STRIPE_PRO_PRICE_ID:-}
+      STRIPE_ENTERPRISE_PRICE_ID: ${STRIPE_ENTERPRISE_PRICE_ID:-}
+      HF_HOME: /code/huggingface_cache
+      TRANSFORMERS_CACHE: /code/huggingface_cache
     volumes:
-      - ./subtitle_generator:/code
+      - ./backend/subtitle_generator:/code
+      - ./backend/training:/code/training
       - mediafiles:/code/mediafiles
-      - ./subtitle_generator/huggingface_cache:/code/huggingface_cache
+      - ./backend/subtitle_generator/huggingface_cache:/code/huggingface_cache
     depends_on:
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8002
+        NEXT_PUBLIC_WS_BASE_URL: ws://localhost:8002
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8002
+      NEXT_PUBLIC_WS_BASE_URL: ws://localhost:8002
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-video_subtitles}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-video_subtitles}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 
 volumes:
   mediafiles:
+  postgres_data:
